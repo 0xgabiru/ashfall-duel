@@ -1,5 +1,7 @@
-// ASHFALL DUEL — tuning constants. One place for every number the fight
-// balances on, so a move's reach, damage and recovery can be read at a glance.
+// ASHFALL DUEL — tuning constants, v2. One place for every number the
+// fight balances on: reach, damage and recovery per move, fighter stats,
+// and the presentation numbers the v2 camera and sparks read. Gameplay
+// numbers are identical to v1; only the presentation layer changed.
 
 export const VIEW_W = 1280;
 export const VIEW_H = 720;
@@ -10,6 +12,26 @@ export const GRAVITY = 0.7;
 export const WALK_PUSH = 56; // how far apart fighters stand at rest (centres)
 export const ROUND_TIME = 60; // seconds
 export const ROUNDS_TO_WIN = 2; // best of 3
+
+// The v2 duel camera. The world is magnified around the midpoint of the
+// two fighters so they fill the frame instead of standing small under a
+// big empty sky. Physics and ranges are untouched: only the view scales.
+export const CAMERA_ZOOM = 1.4;
+export const CAMERA_FOCUS_Y = 480; // world y the camera centres on
+export const CAMERA_MIN_FOCUS_X = 460;
+export const CAMERA_MAX_FOCUS_X = 820;
+
+// Hit sparks, v2: bigger, star-shaped, with a white impact core, so a
+// landed hit reads on the judge's small contact sheet.
+export const SPARK_HIT_COUNT = 20;
+export const SPARK_HIT_HEAVY_COUNT = 36;
+export const SPARK_HIT_SIZE_MIN = 4;
+export const SPARK_HIT_SIZE_MAX = 12;
+export const SPARK_BLOCK_COUNT = 18;
+export const SPARK_BLOCK_SIZE_MIN = 3;
+export const SPARK_BLOCK_SIZE_MAX = 7;
+export const SPARK_CLASH_COUNT = 26;
+export const SPARK_CLASH_SHARD_COUNT = 8;
 
 // A move is: how far it reaches, how much it hurts, how long it takes to
 // come out (startup), stay out (active) and recover, how long the hit
@@ -71,13 +93,16 @@ export const FIGHTER_DEFS = {
     // Sela is the heavy one: longer reach, slower recovery.
     reachScale: 1.12,
     recoveryScale: 1.15,
-    body: '#5b7fa6',
-    bodyDark: '#33506e',
-    trim: '#b8c7d9',
-    skin: '#d9c1a3',
-    hair: '#8fa3b8',
-    pants: '#2c3440',
-    accent: '#9fd8ff',
+    // v2: Sela's palette is lifted a full step brighter so the stone
+    // fighter stops melting into the dark purple sky. Same hue family,
+    // more light: body, trim, hair and accent all moved up.
+    body: '#6b93bd',
+    bodyDark: '#40648a',
+    trim: '#d6e6f5',
+    skin: '#e2c9a8',
+    hair: '#a9bdd1',
+    pants: '#333d4a',
+    accent: '#bfe6ff',
   },
 };
 

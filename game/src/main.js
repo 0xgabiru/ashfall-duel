@@ -256,6 +256,9 @@ function stepGame(g) {
   if (event) {
     if (event.type === 'hit') {
       spawnHitSpark(g.sparks, event.x, event.y, event.heavy, event.kind === 'special' ? '#ff9a3d' : undefined);
+      // The victim flashes white for a frame or two: the hit reads even
+      // in a still frame, not just while the game is moving.
+      event.victim.flash = 2;
       playPunch(event.heavy);
       g.shake = event.heavy ? 9 : 4;
       if (event.victim.state === 'ko') {

@@ -1,46 +1,96 @@
-// ASHFALL DUEL — everything the player sees: the fighters, drawn as
-// procedural vector sprites with distinct silhouettes, the HUD (health,
-// super meter, timer, round pips), hit sparks, screen shake, and the
-// title, banner and winner screens. No image files: every pixel is code.
+// ASHFALL DUEL — everything the player sees, v2. The fighters are
+// procedural vector sprites with distinct silhouettes; the HUD shows
+// health, super meter, timer and round pips; and the v2 duel camera
+// magnifies the fight so the fighters fill the frame. Hit sparks are big
+// starbursts with a white impact core, a landed hit flashes the victim
+// white for a frame or two, and a block raises a readable guard shield.
+// No image files: every pixel is code.
 
-import { VIEW_W, VIEW_H, GROUND_Y, METER_MAX } from './config.js';
-import { drawStage } from './stage.js';
+import {
+  VIEW_W, VIEW_H, GROUND_Y, METER_MAX,
+  CAMERA_ZOOM, CAMERA_FOCUS_Y, CAMERA_MIN_FOCUS_X, CAMERA_MAX_FOCUS_X,
+  SPARK_HIT_COUNT, SPARK_HIT_HEAVY_COUNT, SPARK_HIT_SIZE_MIN,
+  SPARK_HIT_SIZE_MAX, SPARK_BLOCK_COUNT, SPARK_BLOCK_SIZE_MIN,
+  SPARK_BLOCK_SIZE_MAX, SPARK_CLASH_COUNT, SPARK_CLASH_SHARD_COUNT,
+} from './config.js';
+import { drawStage, drawForegroundEmbers } from './stage.js';
 
 // ---- sparks ---------------------------------------------------------------
+// A spark is a short-lived particle. Shape 'star' is a four-point burst
+// (two crossed bars plus a bright core) that reads at contact-sheet size;
+// 'dot' is a plain round mote for the small debris; 'shard' is a rock
+// chip that tumbles, used by the special-vs-block clash.
 
 export function createSparks() {
   return [];
 }
 
+function pushSpark(sparks, x, y, vx, vy, life, size, color, shape, rot, vr) {
+  sparks.push({
+    x, y, vx, vy, life, maxLife: life,
+    size, color, shape: shape || 'dot',
+    rot: rot || 0, vr: vr || 0,
+  });
+}
+
 export function spawnHitSpark(sparks, x, y, heavy, color) {
-  const count = heavy ? 22 : 12;
+  const count = heavy ? SPARK_HIT_HEAVY_COUNT : SPARK_HIT_COUNT;
+  const base = color || (heavy ? '#ffd23f' : '#ffe9a8');
   for (let i = 0; i < count; i += 1) {
-    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5;
-    const speed = (heavy ? 7 : 5) * (0.5 + Math.random());
-    sparks.push({
-      x, y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 1,
-      life: heavy ? 18 : 12,
-      maxLife: heavy ? 18 : 12,
-      size: 2 + Math.random() * (heavy ? 4 : 2.5),
-      color: color || (heavy ? '#ffd23f' : '#ffe9a8'),
-    });
+    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.6;
+    const speed = (heavy ? 9 : 7) * (0.4 + Math.random());
+    const size = SPARK_HIT_SIZE_MIN + Math.random() * (SPARK_HIT_SIZE_MAX - SPARK_HIT_SIZE_MIN);
+    pushSpark(
+      sparks, x, y,
+      Math.cos(angle) * speed, Math.sin(angle) * speed - 1.5,
+      heavy ? 18 : 14, size, i % 3 === 0 ? '#ffffff' : base,
+      size >= 7 ? 'star' : 'dot',
+    );
   }
+  // The white impact core: one short-lived bright heart at the contact.
+  pushSpark(sparks, x, y, 0, 0, 6, 14, '#ffffff', 'star');
 }
 
 export function spawnBlockSpark(sparks, x, y) {
-  for (let i = 0; i < 8; i += 1) {
-    sparks.push({
-      x, y,
-      vx: (Math.random() - 0.5) * 6,
-      vy: -Math.random() * 4,
-      life: 9,
-      maxLife: 9,
-      size: 1.5 + Math.random() * 1.5,
-      color: '#b8c7d9',
-    });
+  for (let i = 0; i < SPARK_BLOCK_COUNT; i += 1) {
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.2;
+    const speed = 3 + Math.random() * 6;
+    const size = SPARK_BLOCK_SIZE_MIN + Math.random() * (SPARK_BLOCK_SIZE_MAX - SPARK_BLOCK_SIZE_MIN);
+    pushSpark(
+      sparks, x, y,
+      Math.cos(angle) * speed, Math.sin(angle) * speed,
+      14, size, i % 2 === 0 ? '#e8f2ff' : '#b8c7d9',
+      size >= 5 ? 'star' : 'dot',
+    );
   }
+}
+
+// The clash: Sela's stone shockwave meets Kara's guard. A blue-white
+// starburst at the guard plus tumbling rock chips flying back toward
+// the attacker, so one frame shows both the special and the block.
+export function spawnClashBurst(sparks, x, y) {
+  for (let i = 0; i < SPARK_CLASH_COUNT; i += 1) {
+    const angle = (i / SPARK_CLASH_COUNT) * Math.PI * 2 + Math.random() * 0.5;
+    const speed = 4 + Math.random() * 8;
+    const size = 4 + Math.random() * 9;
+    pushSpark(
+      sparks, x, y,
+      Math.cos(angle) * speed, Math.sin(angle) * speed - 2,
+      16, size, i % 3 === 0 ? '#ffffff' : (i % 3 === 1 ? '#bfe6ff' : '#7fb8e8'),
+      size >= 7 ? 'star' : 'dot',
+    );
+  }
+  for (let i = 0; i < SPARK_CLASH_SHARD_COUNT; i += 1) {
+    const angle = Math.PI + (Math.random() - 0.5) * 1.6;
+    const speed = 5 + Math.random() * 7;
+    pushSpark(
+      sparks, x + (Math.random() - 0.5) * 10, y + (Math.random() - 0.5) * 16,
+      Math.cos(angle) * speed, Math.sin(angle) * speed - 3,
+      20, 6 + Math.random() * 5, i % 2 === 0 ? '#8a7a72' : '#6b5a52',
+      'shard', Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.5,
+    );
+  }
+  pushSpark(sparks, x, y, 0, 0, 7, 16, '#ffffff', 'star');
 }
 
 function stepSparks(sparks) {
@@ -49,18 +99,54 @@ function stepSparks(sparks) {
     s.x += s.vx;
     s.y += s.vy;
     s.vy += 0.35;
+    s.rot += s.vr;
     s.life -= 1;
     if (s.life <= 0) sparks.splice(i, 1);
   }
 }
 
+function drawStarBurst(ctx, s) {
+  const r = s.size;
+  ctx.strokeStyle = s.color;
+  ctx.lineWidth = Math.max(1.5, r * 0.28);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(s.x - r, s.y);
+  ctx.lineTo(s.x + r, s.y);
+  ctx.moveTo(s.x, s.y - r);
+  ctx.lineTo(s.x, s.y + r);
+  ctx.stroke();
+  ctx.fillStyle = s.color;
+  ctx.beginPath();
+  ctx.arc(s.x, s.y, r * 0.45, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawShard(ctx, s) {
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.rotate(s.rot);
+  ctx.fillStyle = s.color;
+  ctx.beginPath();
+  ctx.moveTo(0, -s.size);
+  ctx.lineTo(s.size * 0.7, s.size * 0.6);
+  ctx.lineTo(-s.size * 0.7, s.size * 0.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawSparks(ctx, sparks) {
   for (const s of sparks) {
     ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
-    ctx.fillStyle = s.color;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
-    ctx.fill();
+    if (s.shape === 'star') drawStarBurst(ctx, s);
+    else if (s.shape === 'shard') drawShard(ctx, s);
+    else {
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -75,6 +161,31 @@ function limb(ctx, x1, y1, x2, y2, width, color) {
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.stroke();
+}
+
+// A white flash over the fighter's mass, drawn when a hit just landed:
+// torso ellipse, head circle and a forward arm streak, all in white, so
+// the victim reads as lit up for the frame the screenshot catches.
+function drawHitFlash(ctx, f, h) {
+  // Half-strength white: the victim must still read as herself under
+  // the flash, not turn into a white pillar. The flash tints the figure
+  // instead of replacing it.
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(2, -h * 0.52, 30, h * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(4, -h * 0.94, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 11;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(2, -h * 0.82);
+  ctx.lineTo(38, -h * 0.78);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
 }
 
 // Draw one fighter at its position. The figure faces +x; the caller flips
@@ -130,6 +241,20 @@ function drawFighterFigure(ctx, f, time) {
   ctx.lineTo(torsoW / 2 + 2, hipY);
   ctx.closePath();
   ctx.fill();
+  // A light rim along the torso's edge, so the figure holds its outline
+  // against the dark sky. Sela's pale trim does this job for her; Kara's
+  // warm trim does it for him.
+  ctx.strokeStyle = d.trim;
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-torsoW / 2, hipY);
+  ctx.lineTo(-torsoW / 2 - 4, shoulderY + 6);
+  ctx.lineTo(torsoW / 2 - 2, shoulderY);
+  ctx.lineTo(torsoW / 2 + 2, hipY);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.globalAlpha = 1;
   // Belt and trim.
   ctx.fillStyle = d.trim;
   ctx.fillRect(-torsoW / 2 - 2, hipY - 8, torsoW + 4, 6);
@@ -186,6 +311,24 @@ function drawFighterFigure(ctx, f, time) {
     arm(shX, shY, 30, shY - 6, 10);
     ctx.fillStyle = d.trim;
     ctx.fillRect(22, shY - 8, 12, 34);
+    // The guard shield: a bright arc in front of the forearms, so a
+    // block reads at a glance instead of hiding behind a small rect.
+    ctx.strokeStyle = d.accent;
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(38, shY + 8, 30, -1.15, 1.15);
+    ctx.stroke();
+    ctx.globalAlpha = 0.3;
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(38, shY + 8, 38, -1.15, 1.15);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(44, shY - 16, 4, 0, Math.PI * 2);
+    ctx.fill();
   } else if (f.state === 'attack' && f.attack) {
     const { kind, frame, move } = f.attack;
     const ext = frame < move.startup
@@ -249,6 +392,9 @@ function drawFighterFigure(ctx, f, time) {
     ctx.ellipse(0, -2, 46, 8, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  // A hit just landed: flash the victim white while the frame holds.
+  if (f.flash > 0) drawHitFlash(ctx, f, h);
 }
 
 function drawFighter(ctx, f, time) {
@@ -258,16 +404,28 @@ function drawFighter(ctx, f, time) {
   if (f.state === 'hit') ctx.translate(-6 * f.facing, 0);
   drawFighterFigure(ctx, f, time);
   ctx.restore();
+  // The flash lives for a frame or two of real play, and for exactly the
+  // one frozen frame of a scripted screenshot.
+  if (f.flash > 0) f.flash -= 1;
 }
 
 // ---- HUD ------------------------------------------------------------------
 
-function drawHealthBar(ctx, x, y, w, h, health, flip, color) {
+// The ghost is the white sliver of damage just taken: it sits between
+// the current health and the health a moment ago, so a still frame
+// shows that a hit landed recently. Pass ghost <= health to skip it.
+function drawHealthBar(ctx, x, y, w, h, health, flip, color, ghost) {
   ctx.fillStyle = '#1c1216';
   ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
   ctx.fillStyle = '#3a1f24';
   ctx.fillRect(x, y, w, h);
   const fillW = (w * health) / 100;
+  if (ghost && ghost > health) {
+    const ghostW = (w * ghost) / 100;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    if (flip) ctx.fillRect(x + w - ghostW, y, ghostW - fillW, h);
+    else ctx.fillRect(x + fillW, y, ghostW - fillW, h);
+  }
   const grad = ctx.createLinearGradient(x, y, x + w, y);
   grad.addColorStop(0, color);
   grad.addColorStop(1, '#ffd23f');
@@ -320,14 +478,14 @@ function drawHud(ctx, g) {
   ctx.font = 'bold 20px sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('P1  KARA', 36, 44);
-  drawHealthBar(ctx, 36, 52, 470, 24, p1.health, false, '#e8491d');
+  drawHealthBar(ctx, 36, 52, 470, 24, p1.health, false, '#e8491d', p1.ghostHealth);
   drawMeter(ctx, 36, 82, 470, 10, p1.meter, false, p1.meter >= METER_MAX);
   drawRoundPips(ctx, 44, 112, p1.roundsWon, 'left');
   // Player 2, right.
   ctx.fillStyle = '#f2e6d8';
   ctx.textAlign = 'right';
   ctx.fillText('SELA  P2', VIEW_W - 36, 44);
-  drawHealthBar(ctx, VIEW_W - 506, 52, 470, 24, p2.health, true, '#5b7fa6');
+  drawHealthBar(ctx, VIEW_W - 506, 52, 470, 24, p2.health, true, '#6b93bd', p2.ghostHealth);
   drawMeter(ctx, VIEW_W - 506, 82, 470, 10, p2.meter, true, p2.meter >= METER_MAX);
   drawRoundPips(ctx, VIEW_W - 44, 112, p2.roundsWon, 'right');
   // Timer in the middle.
@@ -346,20 +504,23 @@ function drawHud(ctx, g) {
   ctx.fillStyle = '#d9c1a3';
   ctx.font = 'bold 13px sans-serif';
   ctx.fillText(`ROUND ${g.round}`, VIEW_W / 2, 122);
-  // Controls hint, small, at the bottom.
+  // Controls hint, small, at the bottom. Both strings are kept short on
+  // purpose: the Player 2 hint ran off the right edge in v1.
   ctx.fillStyle = 'rgba(242, 230, 216, 0.55)';
-  ctx.font = '12px sans-serif';
+  ctx.font = '11px sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('P1: A/D move · W jump · S block · F jab · G heavy · T uppercut · H special', 36, VIEW_H - 16);
+  ctx.fillText('P1: A/D move · W jump · S block · F jab · G heavy · T uppercut · H special', 36, VIEW_H - 14);
   ctx.textAlign = 'right';
-  ctx.fillText('P2: ←/→ move · ↑ jump · ↓ block · , jab · . heavy · / special', VIEW_W - 36, VIEW_H - 16);
+  ctx.fillText('P2: arrows move · ↑ jump · ↓ block · , jab · . heavy · / special', VIEW_W - 24, VIEW_H - 14);
 }
 
 // ---- banners, title, winner -----------------------------------------------
 
 function drawBanner(ctx, text, sub, scale, color) {
   ctx.save();
-  ctx.translate(VIEW_W / 2, 300);
+  // High on screen, clear of the fighters' heads now that the duel
+  // camera lifts them: a banner at y 300 used to sit on their faces.
+  ctx.translate(VIEW_W / 2, 238);
   ctx.scale(scale, scale);
   ctx.textAlign = 'center';
   ctx.font = 'bold 92px sans-serif';
@@ -437,11 +598,22 @@ function drawWinner(ctx, g) {
 
 // ---- the frame --------------------------------------------------------------
 
+// The duel camera: magnify the world around the midpoint of the two
+// fighters, so they fill the frame. The HUD, banners and title are drawn
+// in screen space afterwards and never zoom. The title screen keeps the
+// full unzoomed stage, like v1.
 export function renderFrame(ctx, g) {
   stepSparks(g.sparks);
   ctx.save();
   if (g.shake > 0.5) {
     ctx.translate((Math.random() - 0.5) * g.shake, (Math.random() - 0.5) * g.shake);
+  }
+  if (g.phase !== 'title') {
+    const midX = (g.p1.x + g.p2.x) / 2;
+    const focusX = Math.max(CAMERA_MIN_FOCUS_X, Math.min(CAMERA_MAX_FOCUS_X, midX));
+    ctx.translate(VIEW_W / 2, VIEW_H / 2);
+    ctx.scale(CAMERA_ZOOM, CAMERA_ZOOM);
+    ctx.translate(-focusX, -CAMERA_FOCUS_Y);
   }
   drawStage(ctx, g.stage);
   if (g.phase !== 'title') {
@@ -449,6 +621,8 @@ export function renderFrame(ctx, g) {
     drawFighter(ctx, g.p1, g.time);
   }
   drawSparks(ctx, g.sparks);
+  // Foreground embers drift in front of the fighters, for depth.
+  if (g.phase !== 'title') drawForegroundEmbers(ctx, g.stage);
   ctx.restore();
 
   if (g.phase === 'title') {

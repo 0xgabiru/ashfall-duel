@@ -1,7 +1,10 @@
-// ASHFALL DUEL — the stage. A stone bridge over a volcano crater at
-// sunset: a dark sky so the bright fighters read, a glowing lava floor
-// below the bridge, and ash falling through the whole scene. The ash uses
-// a seeded generator so a screenshot renders the same flakes every time.
+// ASHFALL DUEL — the stage, v2. A stone bridge over a volcano crater
+// at sunset: a dark sky so the bright fighters read, a glowing lava
+// floor below the bridge, and ash falling through the whole scene. The
+// v2 sun is dimmed so it stops being the brightest thing after the HUD,
+// and a few large embers drift in front of the fighters for depth. The
+// ash uses a seeded generator so a screenshot renders the same flakes
+// every time.
 
 import { VIEW_W, VIEW_H, GROUND_Y } from './config.js';
 
@@ -40,7 +43,20 @@ export function createStage(seed = 20261129) {
       speed: 0.5 + rand() * 1.2,
     });
   }
-  return { ash, embers, time: 0 };
+  // Foreground motes: big, slow, bright embers that drift in front of
+  // the fighters, so the bridge has depth instead of a flat backdrop.
+  const fore = [];
+  for (let i = 0; i < 10; i += 1) {
+    fore.push({
+      x: rand() * VIEW_W,
+      y: GROUND_Y - 60 + rand() * 170,
+      r: 2 + rand() * 3,
+      phase: rand() * Math.PI * 2,
+      speed: 0.3 + rand() * 0.7,
+      drift: 0.1 + rand() * 0.4,
+    });
+  }
+  return { ash, embers, fore, time: 0 };
 }
 
 export function stepStage(stage) {
@@ -57,6 +73,11 @@ export function stepStage(stage) {
   for (const ember of stage.embers) {
     ember.phase += 0.03 * ember.speed;
   }
+  for (const mote of stage.fore) {
+    mote.phase += 0.02 * mote.speed;
+    mote.x += mote.drift;
+    if (mote.x > VIEW_W + 6) mote.x = -6;
+  }
 }
 
 export function drawStage(ctx, stage) {
@@ -69,17 +90,27 @@ export function drawStage(ctx, stage) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, VIEW_W, GROUND_Y + 2);
 
-  // Low sun, half hidden behind the crater rim.
-  const sun = ctx.createRadialGradient(880, 430, 10, 880, 430, 150);
-  sun.addColorStop(0, 'rgba(255, 214, 130, 0.95)');
-  sun.addColorStop(0.4, 'rgba(255, 150, 70, 0.55)');
+  // The low sun, half hidden behind the crater rim and dimmed in v2:
+  // it used to outshine the fighters, so its core is smaller, lower and
+  // duller now, and the glow around it is softer.
+  const sun = ctx.createRadialGradient(880, 472, 8, 880, 472, 110);
+  sun.addColorStop(0, 'rgba(255, 200, 110, 0.6)');
+  sun.addColorStop(0.4, 'rgba(255, 150, 70, 0.35)');
   sun.addColorStop(1, 'rgba(255, 120, 50, 0)');
   ctx.fillStyle = sun;
-  ctx.fillRect(700, 260, 360, 340);
-  ctx.fillStyle = '#ffd682';
+  ctx.fillRect(730, 320, 300, 280);
+  ctx.fillStyle = '#d89a4e';
   ctx.beginPath();
-  ctx.arc(880, 430, 52, 0, Math.PI * 2);
+  ctx.arc(880, 472, 40, 0, Math.PI * 2);
   ctx.fill();
+
+  // A warm haze hugging the horizon, so the sky meets the crater in
+  // glow instead of a hard dark edge.
+  const haze = ctx.createLinearGradient(0, 420, 0, GROUND_Y);
+  haze.addColorStop(0, 'rgba(255, 140, 60, 0)');
+  haze.addColorStop(1, 'rgba(255, 140, 60, 0.14)');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, 420, VIEW_W, GROUND_Y - 420);
 
   // The volcano cone, dark against the sky.
   ctx.fillStyle = '#2a1420';
@@ -153,6 +184,18 @@ export function drawStage(ctx, stage) {
     ctx.fillStyle = `rgba(230, 220, 210, ${flake.alpha})`;
     ctx.beginPath();
     ctx.arc(flake.x, flake.y, flake.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// Foreground embers, drawn after the fighters so they drift in front
+// of the duel. Called from renderFrame, inside the camera transform.
+export function drawForegroundEmbers(ctx, stage) {
+  for (const mote of stage.fore) {
+    const glow = 0.55 + Math.sin(mote.phase) * 0.35;
+    ctx.fillStyle = `rgba(255, ${Math.floor(150 + glow * 70)}, 50, ${0.35 + glow * 0.4})`;
+    ctx.beginPath();
+    ctx.arc(mote.x, mote.y, mote.r, 0, Math.PI * 2);
     ctx.fill();
   }
 }

@@ -1,9 +1,9 @@
-// ASHFALL DUEL — the hand-in program (Node 22, standard library only).
-// It copies game/ and screenshots/ from beside this file to /output and
-// writes /output/dossier.json, the summary the judge reads, with the
-// vendored make.fun library. The grader runs it twice; both runs must
-// write the same bytes. Outside the grader, MAKEFUN_OUTPUT_DIR stands in
-// for /output:
+// ASHFALL DUEL — the hand-in program, v2 (Node 22, standard library
+// only). It copies game/ and screenshots/ from beside this file to
+// /output and writes /output/dossier.json, the summary the judge reads,
+// through the vendored make.fun library. The grader runs it twice and
+// both runs must write the same bytes. Outside the grader,
+// MAKEFUN_OUTPUT_DIR stands in for /output:
 //
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
@@ -18,6 +18,8 @@ import {
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// The caps buildDossier enforces from the inside, restated here so the
+// entry fails early with a readable reason instead of a refused dossier.
 const caps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -31,6 +33,8 @@ function fail(message) {
   process.exitCode = 1;
 }
 
+// Walk a directory tree and count what is inside it: entries and bytes.
+// Anything that is not a plain file or directory is refused outright.
 function countGameEntries(dir) {
   let entries = 0;
   let bytes = 0;
@@ -48,6 +52,13 @@ function countGameEntries(dir) {
   return { entries, bytes };
 }
 
+function listScreenshotFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile() && !e.name.startsWith('.'))
+    .map((e) => e.name)
+    .sort();
+}
+
 try {
   mkdirSync(out, { recursive: true });
   cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
@@ -56,24 +67,16 @@ try {
     cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
   }
 
-  // Refuse early, with a readable reason, when the entry breaks a cap
-  // the scorer would refuse: too many game files, game too big, or a
-  // screenshot over its cap. buildDossier reports the rest itself.
   const game = countGameEntries(join(out, 'game'));
+  const shots = listScreenshotFiles(join(out, 'screenshots'));
   if (game.entries > caps.game_max_files) {
     fail(`game/ holds ${game.entries} files and directories (max ${caps.game_max_files})`);
   } else if (game.bytes > caps.game_max_bytes) {
     fail(`game/ is ${game.bytes} bytes in all (max ${caps.game_max_bytes})`);
+  } else if (shots.length > caps.screenshots.max) {
+    fail(`screenshots/ holds ${shots.length} files (max ${caps.screenshots.max})`);
   } else {
-    const shots = readdirSync(join(out, 'screenshots'), { withFileTypes: true })
-      .filter((e) => e.isFile() && !e.name.startsWith('.'))
-      .map((e) => e.name)
-      .sort();
-    if (shots.length > caps.screenshots.max) {
-      fail(`screenshots/ holds ${shots.length} files (max ${caps.screenshots.max})`);
-    } else {
-      writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-    }
+    writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
   }
 } catch (err) {
   if (err instanceof DossierError) {
