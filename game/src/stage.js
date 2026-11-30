@@ -1,10 +1,12 @@
-// ASHFALL DUEL — the stage, v2. A stone bridge over a volcano crater
+// ASHFALL DUEL — the stage, v3. A stone bridge over a volcano crater
 // at sunset: a dark sky so the bright fighters read, a glowing lava
-// floor below the bridge, and ash falling through the whole scene. The
-// v2 sun is dimmed so it stops being the brightest thing after the HUD,
-// and a few large embers drift in front of the fighters for depth. The
-// ash uses a seeded generator so a screenshot renders the same flakes
-// every time.
+// floor below the bridge, and ash falling through the whole scene. In
+// v3 the horizon sits lower — the volcano ridge dropped toward the
+// bridge so the sky stops eating half the frame — and the sun is small,
+// dim and half hidden behind the crater rim, so it is no longer the
+// brightest thing in the picture after the HUD. A few large embers
+// drift in front of the fighters for depth. The ash uses a seeded
+// generator so a screenshot renders the same flakes every time.
 
 import { VIEW_W, VIEW_H, GROUND_Y } from './config.js';
 
@@ -81,7 +83,7 @@ export function stepStage(stage) {
 }
 
 export function drawStage(ctx, stage) {
-  // Sunset sky.
+  // Sunset sky, darkest at the top so the fighters' heads read against it.
   const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
   sky.addColorStop(0, '#241028');
   sky.addColorStop(0.45, '#57203a');
@@ -90,50 +92,56 @@ export function drawStage(ctx, stage) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, VIEW_W, GROUND_Y + 2);
 
-  // The low sun, half hidden behind the crater rim and dimmed in v2:
-  // it used to outshine the fighters, so its core is smaller, lower and
-  // duller now, and the glow around it is softer.
-  const sun = ctx.createRadialGradient(880, 472, 8, 880, 472, 110);
-  sun.addColorStop(0, 'rgba(255, 200, 110, 0.6)');
-  sun.addColorStop(0.4, 'rgba(255, 150, 70, 0.35)');
+  // The low sun, v3: small, dim and sunk behind the crater rim. Only
+  // its upper sliver clears the ridge, and the glow around it is faint
+  // and tight — the eye should go to the fighters first, not the sun.
+  // Its centre sits just below the ridge line near x 880, so the ridge
+  // drawn next covers its lower half.
+  const sun = ctx.createRadialGradient(880, 512, 4, 880, 512, 62);
+  sun.addColorStop(0, 'rgba(255, 196, 110, 0.42)');
+  sun.addColorStop(0.45, 'rgba(255, 150, 70, 0.2)');
   sun.addColorStop(1, 'rgba(255, 120, 50, 0)');
   ctx.fillStyle = sun;
-  ctx.fillRect(730, 320, 300, 280);
-  ctx.fillStyle = '#d89a4e';
+  ctx.fillRect(800, 430, 170, 170);
+  ctx.fillStyle = '#c98f4a';
   ctx.beginPath();
-  ctx.arc(880, 472, 40, 0, Math.PI * 2);
+  ctx.arc(880, 512, 24, 0, Math.PI * 2);
   ctx.fill();
 
   // A warm haze hugging the horizon, so the sky meets the crater in
   // glow instead of a hard dark edge.
-  const haze = ctx.createLinearGradient(0, 420, 0, GROUND_Y);
+  const haze = ctx.createLinearGradient(0, 480, 0, GROUND_Y);
   haze.addColorStop(0, 'rgba(255, 140, 60, 0)');
   haze.addColorStop(1, 'rgba(255, 140, 60, 0.14)');
   ctx.fillStyle = haze;
-  ctx.fillRect(0, 420, VIEW_W, GROUND_Y - 420);
+  ctx.fillRect(0, 480, VIEW_W, GROUND_Y - 480);
 
-  // The volcano cone, dark against the sky.
+  // The volcano cone, dark against the sky. In v3 the ridge rides low
+  // — peaks around y 470-540 instead of 400-500 — so the horizon drops
+  // and the fighters, not the mountains, own the upper half of the
+  // frame. The ridge also swallows the sun's lower half at x 880.
   ctx.fillStyle = '#2a1420';
   ctx.beginPath();
   ctx.moveTo(0, GROUND_Y);
-  ctx.lineTo(180, 470);
-  ctx.lineTo(330, 400);
-  ctx.lineTo(430, 470);
-  ctx.lineTo(560, 430);
-  ctx.lineTo(700, 500);
-  ctx.lineTo(820, 440);
-  ctx.lineTo(980, 500);
-  ctx.lineTo(1120, 430);
-  ctx.lineTo(1280, 490);
+  ctx.lineTo(180, 540);
+  ctx.lineTo(330, 480);
+  ctx.lineTo(430, 540);
+  ctx.lineTo(560, 505);
+  ctx.lineTo(700, 550);
+  ctx.lineTo(820, 500);
+  ctx.lineTo(980, 520);
+  ctx.lineTo(1120, 495);
+  ctx.lineTo(1280, 525);
   ctx.lineTo(1280, GROUND_Y);
   ctx.closePath();
   ctx.fill();
-  // Smoke curling from the crater: soft, overlapping, drifting puffs.
+  // Smoke curling from the crater: soft, overlapping, drifting puffs,
+  // riding the low ridge instead of floating high in the sky.
   ctx.fillStyle = 'rgba(96, 74, 96, 0.32)';
   for (let i = 0; i < 6; i += 1) {
     const wobble = Math.sin(stage.time * 0.01 + i * 1.4) * 18;
     ctx.beginPath();
-    ctx.arc(330 + wobble + i * 4, 384 - i * 20, 20 + i * 8, 0, Math.PI * 2);
+    ctx.arc(330 + wobble + i * 4, 462 - i * 16, 20 + i * 8, 0, Math.PI * 2);
     ctx.fill();
   }
 

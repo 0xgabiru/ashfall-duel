@@ -1,10 +1,13 @@
-// ASHFALL DUEL — everything the player sees, v2. The fighters are
+// ASHFALL DUEL — everything the player sees, v3. The fighters are
 // procedural vector sprites with distinct silhouettes; the HUD shows
-// health, super meter, timer and round pips; and the v2 duel camera
-// magnifies the fight so the fighters fill the frame. Hit sparks are big
-// starbursts with a white impact core, a landed hit flashes the victim
-// white for a frame or two, and a block raises a readable guard shield.
-// No image files: every pixel is code.
+// health, super meter, timer and round pips; and the v3 duel camera
+// magnifies the fight harder than v2, so the fighters fill the frame
+// and the sky above their heads shrinks to about a fifth of it. Hit
+// sparks are big starbursts with a white impact core. A landed hit no
+// longer whites out the victim: v3 flashes her as a white rim plus a
+// pale blue tint, so her own colours stay readable in the cover shot.
+// A block raises a thick, bright guard arc. No image files: every
+// pixel is code.
 
 import {
   VIEW_W, VIEW_H, GROUND_Y, METER_MAX,
@@ -163,23 +166,50 @@ function limb(ctx, x1, y1, x2, y2, width, color) {
   ctx.stroke();
 }
 
-// A white flash over the fighter's mass, drawn when a hit just landed:
-// torso ellipse, head circle and a forward arm streak, all in white, so
-// the victim reads as lit up for the frame the screenshot catches.
+// The v3 hit flash: a white RIM plus a faint pale-blue tint, never a
+// solid white body. v2 filled the victim's torso, head and arm with
+// opaque white, which turned Sela into a white ghost on the cover — her
+// blue-grey body, the thing that tells the two fighters apart,
+// vanished exactly when the punch was supposed to read. Here the body
+// keeps its own colours: a thin bright line traces the torso's own
+// outline and a ring traces the head, a pale blue wash tints the torso
+// at low alpha, and the starburst spark at the contact point does the
+// shouting instead. The rim hugs the figure — it is never a loose oval
+// floating around her.
 function drawHitFlash(ctx, f, h) {
-  // Half-strength white: the victim must still read as herself under
-  // the flash, not turn into a white pillar. The flash tints the figure
-  // instead of replacing it.
-  ctx.globalAlpha = 0.5;
-  ctx.fillStyle = '#ffffff';
+  const torsoW = f.def.id === 'sela' ? 46 : 38;
+  const hipY = -h * 0.52 + (f.state === 'block' ? 10 : 0);
+  const shoulderY = -h * 0.82 + (f.state === 'block' ? 10 : 0);
+  // Pale blue wash over the torso only, not the whole figure.
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = '#bfe6ff';
   ctx.beginPath();
-  ctx.ellipse(2, -h * 0.52, 30, h * 0.42, 0, 0, Math.PI * 2);
+  ctx.moveTo(-torsoW / 2, hipY);
+  ctx.lineTo(-torsoW / 2 - 4, shoulderY + 6);
+  ctx.lineTo(torsoW / 2 - 2, shoulderY);
+  ctx.lineTo(torsoW / 2 + 2, hipY);
+  ctx.closePath();
   ctx.fill();
-  ctx.beginPath();
-  ctx.arc(4, -h * 0.94, 14, 0, Math.PI * 2);
-  ctx.fill();
+  // The bright rim: light catching the side the blow came from — the
+  // torso's FRONT edge only, and the front half of the head ring. A
+  // closed outline would frame the whole figure like a picture; a
+  // partial edge reads as impact light and leaves the rest of the
+  // silhouette alone.
+  ctx.globalAlpha = 0.9;
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 11;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(torsoW / 2 + 2, hipY);
+  ctx.lineTo(torsoW / 2 - 2, shoulderY);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(4, -h * 0.94, 14, -Math.PI * 0.45, Math.PI * 0.45);
+  ctx.stroke();
+  // A short white streak along the forward arm, so the direction of
+  // the blow still reads.
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 5;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(2, -h * 0.82);
@@ -255,9 +285,33 @@ function drawFighterFigure(ctx, f, time) {
   ctx.closePath();
   ctx.stroke();
   ctx.globalAlpha = 1;
+  // v3: Sela's warm rim light. Her blue-grey body melts into the purple
+  // dusk on her shadow side, so a hot orange edge is painted along the
+  // back of her torso and the back of her head — sunset catching stone.
+  // It is drawn for Sela only; Kara is already warm all over.
+  if (d.id === 'sela') {
+    ctx.strokeStyle = '#ff9a3d';
+    ctx.globalAlpha = 0.95;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-torsoW / 2, hipY);
+    ctx.lineTo(-torsoW / 2 - 4, shoulderY + 6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(4, headY, 13, Math.PI * 0.55, Math.PI * 1.45);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   // Belt and trim.
   ctx.fillStyle = d.trim;
   ctx.fillRect(-torsoW / 2 - 2, hipY - 8, torsoW + 4, 6);
+  // Sela's warm accents are lit a step brighter in v3: a glowing belt
+  // line and a bright pauldron seam, so she reads warm as well as blue.
+  if (d.id === 'sela') {
+    ctx.fillStyle = '#ffd9a0';
+    ctx.fillRect(-torsoW / 2 - 2, hipY - 8, torsoW + 4, 2);
+  }
   // Sela's stone pauldrons; Kara's open collar.
   if (d.id === 'sela') {
     ctx.fillStyle = d.bodyDark;
@@ -267,6 +321,8 @@ function drawFighterFigure(ctx, f, time) {
     ctx.fill();
     ctx.fillStyle = d.trim;
     ctx.fillRect(-14, shoulderY + 2, 30, 3);
+    ctx.fillStyle = '#ffd9a0';
+    ctx.fillRect(-14, shoulderY + 2, 30, 1);
   } else {
     ctx.fillStyle = d.accent;
     ctx.beginPath();
@@ -311,23 +367,37 @@ function drawFighterFigure(ctx, f, time) {
     arm(shX, shY, 30, shY - 6, 10);
     ctx.fillStyle = d.trim;
     ctx.fillRect(22, shY - 8, 12, 34);
-    // The guard shield: a bright arc in front of the forearms, so a
-    // block reads at a glance instead of hiding behind a small rect.
+    // The guard shield, v3: a THICK bright arc in front of the
+    // forearms, so a block reads at a glance instead of hiding behind a
+    // thin crescent. A solid core arc, a wide soft halo behind it, and
+    // a second inner arc give it weight; the white glints on top sell
+    // the impact of whatever just hit it. The arc is drawn wide and
+    // tall on purpose: the clash sparks land on top of it, so it must
+    // survive being partly covered.
     ctx.strokeStyle = d.accent;
-    ctx.globalAlpha = 0.85;
-    ctx.lineWidth = 5;
+    ctx.globalAlpha = 0.95;
+    ctx.lineWidth = 12;
     ctx.beginPath();
-    ctx.arc(38, shY + 8, 30, -1.15, 1.15);
+    ctx.arc(38, shY + 8, 36, -1.15, 1.15);
     ctx.stroke();
-    ctx.globalAlpha = 0.3;
-    ctx.lineWidth = 9;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 22;
     ctx.beginPath();
-    ctx.arc(38, shY + 8, 38, -1.15, 1.15);
+    ctx.arc(38, shY + 8, 44, -1.15, 1.15);
+    ctx.stroke();
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(38, shY + 8, 27, -1.0, 1.0);
     ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(44, shY - 16, 4, 0, Math.PI * 2);
+    ctx.arc(48, shY - 18, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(52, shY + 26, 4, 0, Math.PI * 2);
     ctx.fill();
   } else if (f.state === 'attack' && f.attack) {
     const { kind, frame, move } = f.attack;
@@ -350,11 +420,18 @@ function drawFighterFigure(ctx, f, time) {
       ctx.arc(shX + 30 + swing * 46, shY - 26 + swing * 30, 8, 0, Math.PI * 2);
       ctx.fill();
     } else if (kind === 'uppercut') {
+      // The fist drives straight up, past the attacker's own head, so
+      // the launch reads even in a still frame.
       arm(shX, shY, shX + 20, shY - 62 * ext, 12);
       arm(shX, shY, 12, shY + 20, 10);
       ctx.fillStyle = d.skin;
       ctx.beginPath();
       ctx.arc(shX + 20, shY - 62 * ext, 8, 0, Math.PI * 2);
+      ctx.fill();
+      // A hot glint on the rising fist: the uppercut's contact point.
+      ctx.fillStyle = '#ffd23f';
+      ctx.beginPath();
+      ctx.arc(shX + 20, shY - 62 * ext, 4, 0, Math.PI * 2);
       ctx.fill();
     } else if (kind === 'special') {
       arm(shX, shY, shX + 44, shY - 18, 12);
@@ -393,13 +470,31 @@ function drawFighterFigure(ctx, f, time) {
     ctx.fill();
   }
 
-  // A hit just landed: flash the victim white while the frame holds.
+  // A hit just landed: rim-flash the victim while the frame holds.
   if (f.flash > 0) drawHitFlash(ctx, f, h);
 }
 
 function drawFighter(ctx, f, time) {
+  // An airborne fighter casts a soft shadow on the deck below her, so
+  // a launch reads as height: the shadow stays on the bridge while the
+  // body leaves it. The higher she flies, the smaller and fainter it
+  // gets. Drawn in world space, before the fighter's own transform.
+  if (!f.onGround && f.state !== 'ko') {
+    const lift = Math.max(0, GROUND_Y - f.y);
+    const shrink = Math.max(0.45, 1 - lift / 420);
+    ctx.save();
+    ctx.globalAlpha = 0.45 * shrink;
+    ctx.fillStyle = '#160a10';
+    ctx.beginPath();
+    ctx.ellipse(f.x, GROUND_Y + 4, 48 * shrink, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.save();
   ctx.translate(f.x, f.y);
+  // A fighter launched into the air tilts backwards, head away from the
+  // attacker — the launch reads as a tumble, not a float.
+  if (!f.onGround && f.state === 'hit') ctx.rotate(-0.32 * f.facing);
   if (f.facing < 0) ctx.scale(-1, 1);
   if (f.state === 'hit') ctx.translate(-6 * f.facing, 0);
   drawFighterFigure(ctx, f, time);
@@ -611,9 +706,24 @@ export function renderFrame(ctx, g) {
   if (g.phase !== 'title') {
     const midX = (g.p1.x + g.p2.x) / 2;
     const focusX = Math.max(CAMERA_MIN_FOCUS_X, Math.min(CAMERA_MAX_FOCUS_X, midX));
+    // Vertical follow, v3: at 1.85x a jump lifts a fighter's head about
+    // 240 screen pixels, so a fixed focus would push a jumping or
+    // launched fighter's head off the top of the frame (and under the
+    // HUD). The camera eases upward just enough to keep the highest
+    // head-top at least ~132 screen pixels down, and rests back at
+    // CAMERA_FOCUS_Y while both fighters stand on the deck. A scripted
+    // screenshot renders once, so the camera snaps straight to its
+    // target there and the shot stays deterministic.
+    const headTop = Math.min(
+      g.p1.y - g.p1.def.height - 12,
+      g.p2.y - g.p2.def.height - 12,
+    );
+    const targetFocusY = Math.min(CAMERA_FOCUS_Y, headTop + 228 / CAMERA_ZOOM);
+    if (g.camY === undefined) g.camY = targetFocusY;
+    g.camY += (targetFocusY - g.camY) * 0.25;
     ctx.translate(VIEW_W / 2, VIEW_H / 2);
     ctx.scale(CAMERA_ZOOM, CAMERA_ZOOM);
-    ctx.translate(-focusX, -CAMERA_FOCUS_Y);
+    ctx.translate(-focusX, -g.camY);
   }
   drawStage(ctx, g.stage);
   if (g.phase !== 'title') {
